@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calcolatore GDD Mais (Base 6°C) – Fioritura e Maturità</title>
+  <style>
+    :root {
+      --bg: #f4f7f2;
+      --card: #ffffff;
+      --primary: #2e6f40;
+      --primary-dark: #21522f;
+      --accent: #d99b26;
+      --text: #1f2922;
+      --muted: #5a6a5e;
+      --border: #d8e1d9;
+      --error: #b42318;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.7rem;
+      color: var(--primary-dark);
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.88rem;
+      margin-bottom: 6px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus {
+      outline: 2px solid rgba(46, 111, 64, 0.25);
+      border-color: var(--primary);
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .checkbox-row input { width: auto; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary {
+      background: #e9efe9;
+      color: var(--primary-dark);
+    }
+    .btn-secondary:hover { background: #dce5dc; }
+    .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .status.error { color: var(--error); font-weight: 600; }
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .metric {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: #fafcf9;
+    }
+    .metric .label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .metric .value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-top: 4px;
+    }
+    .metric .sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    canvas {
+      width: 100%;
+      height: 280px;
+      display: block;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: #f0f4ef;
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge-flower { background: #fef3c7; color: #92400e; }
+    .badge-mature { background: #dcfce7; color: #166534; }
+    .hidden { display: none; }
+    footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Calcolatore GDD Mais (Base 6°C)</h1>
+      <p>Stima le date di <strong>fioritura</strong> e <strong>maturità fisiologica</strong> dai dati storici Open-Meteo (media ultimi 5 anni).</p>
+    </header>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label for="location">Località</label>
+          <select id="location">
+            <option value="45.6669,12.2430">Treviso</option>
+            <option value="45.4408,12.3155">Venezia</option>
+            <option value="45.4064,11.8768">Padova</option>
+            <option value="45.9569,12.6605">Pordenone</option>
+            <option value="46.0711,13.2346">Udine</option>
+            <option value="45.9410,13.6213">Gorizia</option>
+            <option value="45.0703,11.7900">Rovigo</option>
+            <option value="44.8381,11.6198">Ferrara</option>
+            <option value="45.5455,11.5354">Vicenza</option>
+            <option value="45.4384,10.9916">Verona</option>
+            <option value="46.0664,11.1257">Trento</option>
+            <option value="46.1425,12.2167">Belluno</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="sowingDate">Data di semina</label>
+          <input type="date" id="sowingDate" />
+        </div>
+
+        <div>
+          <label for="gddFlower">GDD 6°C Fioritura</label>
+          <input type="number" id="gddFlower" min="100" step="10" value="850" />
+        </div>
+
+        <div>
+          <label for="gddMature">GDD 6°C Maturità</label>
+          <input type="number" id="gddMature" min="200" step="10" value="1650" />
+        </div>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="cap30" checked />
+        <label for="cap30" style="margin:0; font-weight:400;">Applica soglia superiore (cutoff Tmax a 30°C)</label>
+      </div>
+
+      <div class="actions">
+        <button class="btn-primary" id="calcBtn">Calcola date</button>
+        <button class="btn-secondary" id="csvBtn" disabled>Esporta CSV</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div id="resultsSection" class="hidden">
+      <div class="card">
+        <div class="results-grid">
+          <div class="metric">
+            <div class="label">Fioritura stimata</div>
+            <div class="value" id="resFlowerDate">—</div>
+            <div class="sub" id="resFlowerDays">—</div>
+          </div>
+          <div class="metric">
+            <div class="label">Maturità fisiologica</div>
+            <div class="value" id="resMatureDate">—</div>
+            <div class="sub" id="resMatureDays">—</div>
+          </div>
+          <div class="metric">
+            <div class="label">Intervallo fioritura → maturità</div>
+            <div class="value" id="resGrainFill">—</div>
+            <div class="sub" id="resGrainFillGdd">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0; font-size:1.05rem; color:var(--primary-dark);">Curva accumulo GDD (base 6°C)</h3>
+        <canvas id="gddChart" width="880" height="280"></canvas>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0; font-size:1.05rem; color:var(--primary-dark);">Riepilogo settimanale</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Settimana</th>
+                <th>Data</th>
+                <th>Tmed stimata (°C)</th>
+                <th>GDD settimanali</th>
+                <th>GDD cumulati</th>
+                <th>Fase</th>
+              </tr>
+            </thead>
+            <tbody id="weeklyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Dati climatici storici: Open-Meteo Archive API (media 5 anni precedenti). Formula GDD base 6°C: max(0, ((Tmax + Tmin) / 2) − 6).
+    </footer>
+  </div>
+
+  <script>
+    const sowingInput = document.getElementById('sowingDate');
+    const locationSelect = document.getElementById('location');
+    const gddFlowerInput = document.getElementById('gddFlower');
+    const gddMatureInput = document.getElementById('gddMature');
+    const cap30Input = document.getElementById('cap30');
+    const calcBtn = document.getElementById('calcBtn');
+    const csvBtn = document.getElementById('csvBtn');
+    const statusEl = document.getElementById('status');
+    const resultsSection = document.getElementById('resultsSection');
+
+    let lastRows = [];
+
+    // Default semina: 15 aprile dell'anno corrente
+    const nowYear = new Date().getFullYear();
+    sowingInput.value = `${nowYear}-04-15`;
+
+    function formatDateIT(date) {
+      return date.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function mmdd(date) {
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${m}-${d}`;
+    }
+
+    async function fetchHistoricalClimatology(lat, lon) {
+      const endYear = new Date().getFullYear() - 1;
+      const startYear = endYear - 4; // 5 anni
+      const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${startYear}-01-01&end_date=${endYear}-12-31&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FRome`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Errore nel recupero dati meteo da Open-Meteo.');
+      const data = await res.json();
+      const map = new Map();
+
+      data.daily.time.forEach((t, i) => {
+        const tmax = data.daily.temperature_2m_max[i];
+        const tmin = data.daily.temperature_2m_min[i];
+        if (tmax == null || tmin == null) return;
+        const key = t.slice(5); // MM-DD
+        if (!map.has(key)) map.set(key, { tmaxSum: 0, tminSum: 0, count: 0 });
+        const acc = map.get(key);
+        acc.tmaxSum += tmax;
+        acc.tminSum += tmin;
+        acc.count += 1;
+      });
+
+      const climatology = new Map();
+      map.forEach((v, k) => {
+        climatology.set(k, { tmax: v.tmaxSum / v.count, tmin: v.tminSum / v.count });
+      });
+      return climatology;
+    }
+
+    function drawChart(rows, flowerTarget, matureTarget) {
+      const canvas = document.getElementById('gddChart');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const padL = 52, padR = 20, padT = 20, padB = 34;
+
+      ctx.clearRect(0, 0, w, h);
+      const maxGdd = Math.max(matureTarget * 1.12, rows[rows.length - 1]?.cumGdd || 1000);
+
+      // Assi
+      ctx.strokeStyle = '#c8d3ca';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, h - padB);
+      ctx.lineTo(w - padR, h - padB);
+      ctx.stroke();
+
+      // Linee target
+      const yFor = val => h - padB - (val / maxGdd) * (h - padT - padB);
+      const xFor = idx => padL + (idx / Math.max(1, rows.length - 1)) * (w - padL - padR);
+
+      [
+        { val: flowerTarget, color: '#d99b26', label: `Fioritura (${flowerTarget})` },
+        { val: matureTarget, color: '#2e6f40', label: `Maturità (${matureTarget})` }
+      ].forEach(t => {
+        const y = yFor(t.val);
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = t.color;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillStyle = t.color;
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(t.label, padL + 8, y - 5);
+        ctx.restore();
+      });
+
+      // Curva cumulativa
+      ctx.strokeStyle = '#21522f';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      rows.forEach((r, i) => {
+        const x = xFor(i);
+        const y = yFor(r.cumGdd);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Etichette asse Y
+      ctx.fillStyle = '#5a6a5e';
+      ctx.font = '11px sans-serif';
+      for (let i = 0; i <= 4; i++) {
+        const val = Math.round((maxGdd / 4) * i);
+        const y = yFor(val);
+        ctx.fillText(val, 8, y + 4);
+      }
+
+      // Etichette asse X
+      const step = Math.max(1, Math.floor(rows.length / 6));
+      for (let i = 0; i < rows.length; i += step) {
+        const x = xFor(i);
+        ctx.fillText(rows[i].dateStr.slice(0, 5), x - 14, h - 12);
+      }
+    }
+
+    async function calculate() {
+      const sowingStr = sowingInput.value;
+      const gddFlower = Number(gddFlowerInput.value);
+      const gddMature = Number(gddMatureInput.value);
+      const useCap = cap30Input.checked;
+
+      if (!sowingStr || !gddFlower || !gddMature || gddMature <= gddFlower) {
+        statusEl.textContent = 'Inserisci una data valida e assicurati che GDD Maturità sia maggiore di GDD Fioritura.';
+        statusEl.className = 'status error';
+        return;
+      }
+
+      const [lat, lon] = locationSelect.value.split(',');
+      const locName = locationSelect.options[locationSelect.selectedIndex].text;
+      statusEl.textContent = `Caricamento climatologia per ${locName}...`;
+      statusEl.className = 'status';
+      calcBtn.disabled = true;
+
+      try {
+        const climatology = await fetchHistoricalClimatology(lat, lon);
+        const startDate = new Date(sowingStr + 'T12:00:00');
+        let cumGdd = 0;
+        let flowerRow = null;
+        let matureRow = null;
+        const rows = [];
+
+        for (let day = 0; day < 260; day++) {
+          const cur = new Date(startDate);
+          cur.setDate(startDate.getDate() + day);
+          const key = mmdd(cur);
+          const clim = climatology.get(key) || climatology.get('02-28');
+          const tmax = useCap ? Math.min(clim.tmax, 30) : clim.tmax;
+          const tmin = Math.max(clim.tmin, 6);
+          const tavg = (tmax + tmin) / 2;
+          const dailyGdd = Math.max(0, tavg - 6);
+          cumGdd += dailyGdd;
+
+          const row = {
+            day,
+            date: cur,
+            dateStr: formatDateIT(cur),
+            tavg: tavg,
+            dailyGdd,
+            cumGdd
+          };
+          rows.push(row);
+
+          if (!flowerRow && cumGdd >= gddFlower) flowerRow = row;
+          if (!matureRow && cumGdd >= gddMature) {
+            matureRow = row;
+            break;
+          }
+        }
+
+        lastRows = rows;
+        resultsSection.classList.remove('hidden');
+        csvBtn.disabled = false;
+
+        document.getElementById('resFlowerDate').textContent = flowerRow ? flowerRow.dateStr : 'Oltre 260 gg';
+        document.getElementById('resFlowerDays').textContent = flowerRow ? `${flowerRow.day} giorni dalla semina` : '';
+        document.getElementById('resMatureDate').textContent = matureRow ? matureRow.dateStr : 'Oltre 260 gg';
+        document.getElementById('resMatureDays').textContent = matureRow ? `${matureRow.day} giorni dalla semina` : '';
+
+        if (flowerRow && matureRow) {
+          document.getElementById('resGrainFill').textContent = `${matureRow.day - flowerRow.day} giorni`;
+          document.getElementById('resGrainFillGdd').textContent = `${gddMature - gddFlower} GDD`;
+        } else {
+          document.getElementById('resGrainFill').textContent = '—';
+          document.getElementById('resGrainFillGdd').textContent = '';
+        }
+
+        drawChart(rows, gddFlower, gddMature);
+
+        // Tabella settimanale
+        const tbody = document.getElementById('weeklyTableBody');
+        tbody.innerHTML = '';
+        for (let i = 0; i < rows.length; i += 7) {
+          const slice = rows.slice(i, i + 7);
+          const last = slice[slice.length - 1];
+          const weekGdd = slice.reduce((s, r) => s + r.dailyGdd, 0);
+          const weekAvgT = slice.reduce((s, r) => s + r.tavg, 0) / slice.length;
+          let badge = '';
+          if (matureRow && last.day >= matureRow.day) badge = '<span class="badge badge-mature">Maturità</span>';
+          else if (flowerRow && last.day >= flowerRow.day) badge = '<span class="badge badge-flower">Post-fioritura</span>';
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>Sett. ${Math.floor(i / 7) + 1}</td>
+            <td>${last.dateStr}</td>
+            <td>${weekAvgT.toFixed(1)}</td>
+            <td>${weekGdd.toFixed(1)}</td>
+            <td><strong>${last.cumGdd.toFixed(0)}</strong></td>
+            <td>${badge}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        statusEl.textContent = `Calcolo completato per ${locName} (media storica 5 anni).`;
+      } catch (err) {
+        statusEl.textContent = err.message || 'Errore imprevisto durante il calcolo.';
+        statusEl.className = 'status error';
+      } finally {
+        calcBtn.disabled = false;
+      }
+    }
+
+    function exportCSV() {
+      if (!lastRows.length) return;
+      const locName = locationSelect.options[locationSelect.selectedIndex].text;
+      const lines = ['Data,Giorno_da_semina,Tmed_C,GDD_giornaliero,GDD_cumulato'];
+      lastRows.forEach(r => {
+        lines.push(`${r.dateStr},${r.day},${r.tavg.toFixed(2)},${r.dailyGdd.toFixed(2)},${r.cumGdd.toFixed(2)}`);
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mais_gdd_${locName.toLowerCase()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    calcBtn.addEventListener('click', calculate);
+    csvBtn.addEventListener('click', exportCSV);
+  </script>
+</body>
+</html>
